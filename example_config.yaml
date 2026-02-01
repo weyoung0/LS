@@ -1,0 +1,99 @@
+# LightStereo Horizon 训练配置示例
+
+model:
+  type: LightStereo_M
+  kwargs:
+    max_disp: 192
+    left_att: true
+    aggregation_blocks: [4, 8, 16]
+    expanse_ratio: 4
+    backbone_channels: [128, 128, 128]
+    bn_kwargs:
+      eps: 1e-5
+      momentum: 0.1
+
+dataset:
+  train:
+    type: SceneFlowDataset
+    kwargs:
+      data_path: ./data/SceneFlow
+      split: train
+      transform:
+        - type: RandomCrop
+          kwargs:
+            height: 256
+            width: 512
+        - type: RandomHorizontalFlip
+          kwargs:
+            p: 0.5
+        - type: ToTensor
+        - type: Normalize
+          kwargs:
+            mean: [0.485, 0.456, 0.406]
+            std: [0.229, 0.224, 0.225]
+  val:
+    type: SceneFlowDataset
+    kwargs:
+      data_path: ./data/SceneFlow
+      split: val
+      transform:
+        - type: ToTensor
+        - type: Normalize
+          kwargs:
+            mean: [0.485, 0.456, 0.406]
+            std: [0.229, 0.224, 0.225]
+
+dataloader:
+  train:
+    batch_size: 4
+    num_workers: 8
+    shuffle: true
+    pin_memory: true
+  val:
+    batch_size: 2
+    num_workers: 4
+    shuffle: false
+    pin_memory: true
+
+optimizer:
+  type: AdamW
+  kwargs:
+    lr: 0.001
+    weight_decay: 0.0001
+
+scheduler:
+  type: StepLR
+  kwargs:
+    step_size: 30
+    gamma: 0.5
+
+loss:
+  type: SmoothL1Loss
+
+train:
+  max_epoch: 100
+  log_interval: 50
+  val_interval: 1
+  checkpoint_interval: 10
+
+quantization:
+  enable: true
+  qconfig:
+    activation_qat_qkwargs:
+      dtype: qint16
+    activation_calibration_qkwargs:
+      dtype: qint16
+    activation_calibration_observer: mix
+
+# 模块级别的量化配置
+qconfig_overrides:
+  # Cost volume 使用高精度
+  - module_path: cost_volume
+    qconfig:
+      activation_qat_qkwargs:
+        dtype: qint16
+  # Disparity regression 使用高精度
+  - module_path: disp_regression
+    qconfig:
+      activation_qat_qkwargs:
+        dtype: qint16
